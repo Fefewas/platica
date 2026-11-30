@@ -1,18 +1,43 @@
+import { type Href, Link, Tabs } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Link, Tabs } from 'expo-router';
-import { Platform, Pressable } from 'react-native';
+import type { ComponentProps } from 'react';
+import { type ColorValue, Pressable } from 'react-native';
 
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
 import { useClientOnlyValue } from '@/components/useClientOnlyValue';
+import { usePalette } from '@/components/ui';
+
+type SymbolName = ComponentProps<typeof SymbolView>['name'];
+
+function TabIcon({ name, color }: { name: SymbolName; color: ColorValue }) {
+  return <SymbolView name={name} tintColor={color} size={26} />;
+}
+
+function AddButton({ href, label }: { href: Href; label: string }) {
+  const palette = usePalette();
+  return (
+    <Link href={href} asChild>
+      <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ marginRight: 16 }}>
+        {({ pressed }) => (
+          <SymbolView
+            name={{ ios: 'plus.circle.fill', android: 'add_circle', web: 'add_circle' }}
+            size={28}
+            tintColor={palette.tint}
+            style={{ opacity: pressed ? 0.5 : 1 }}
+          />
+        )}
+      </Pressable>
+    </Link>
+  );
+}
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const palette = usePalette();
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
+        tabBarActiveTintColor: palette.tabIconSelected,
+        tabBarInactiveTintColor: palette.tabIconDefault,
         // Disable the static render of the header on web
         // to prevent a hydration error in React Navigation v6.
         headerShown: useClientOnlyValue(false, true),
@@ -20,49 +45,33 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Tab One',
+          title: 'Resumen',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
-            />
-          ),
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable style={{ marginRight: 15 }}>
-                {({ pressed }) => (
-                  <SymbolView
-                    name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-                    size={25}
-                    tintColor={Colors[colorScheme].text}
-                    style={{ opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
+            <TabIcon name={{ ios: 'chart.pie.fill', android: 'pie_chart', web: 'pie_chart' }} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="two"
+        name="fijos"
         options={{
-          title: 'Tab Two',
+          title: 'Fijos',
           tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+            <TabIcon
+              name={{ ios: 'arrow.left.arrow.right', android: 'swap_horiz', web: 'swap_horiz' }}
+              color={color}
             />
           ),
+          headerRight: () => <AddButton href="/fijo" label="Agregar movimiento fijo" />,
+        }}
+      />
+      <Tabs.Screen
+        name="ahorros"
+        options={{
+          title: 'Ahorro',
+          tabBarIcon: ({ color }) => (
+            <TabIcon name={{ ios: 'banknote', android: 'savings', web: 'savings' }} color={color} />
+          ),
+          headerRight: () => <AddButton href="/ahorro" label="Agregar ahorro" />,
         }}
       />
     </Tabs>
