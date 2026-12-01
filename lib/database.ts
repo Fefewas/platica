@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 
 export const DATABASE_NAME = 'platica.db';
 
-const DATABASE_VERSION = 2;
+const DATABASE_VERSION = 4;
 
 export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
   const result = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -53,6 +53,26 @@ export async function migrateDbIfNeeded(db: SQLiteDatabase): Promise<void> {
       `);
     });
     currentVersion = 2;
+  }
+
+  if (currentVersion === 2) {
+    await db.execAsync(`
+      CREATE TABLE daily_expenses (
+        id INTEGER PRIMARY KEY NOT NULL,
+        description TEXT NOT NULL,
+        amount INTEGER NOT NULL CHECK (amount > 0),
+        spent_on TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX daily_expenses_spent_on ON daily_expenses (spent_on);
+    `);
+    currentVersion = 3;
+  }
+
+  if (currentVersion === 3) {
+    // Las categorías válidas viven en lib/categories.ts; los gastos ya registrados quedan en "otros".
+    await db.execAsync(`ALTER TABLE daily_expenses ADD COLUMN category TEXT NOT NULL DEFAULT 'otros'`);
+    currentVersion = 4;
   }
 
   await db.execAsync(`PRAGMA user_version = ${DATABASE_VERSION}`);

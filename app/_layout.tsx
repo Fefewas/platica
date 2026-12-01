@@ -37,6 +37,7 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <Stack>
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="gasto" options={{ presentation: 'modal', title: 'Gasto' }} />
           <Stack.Screen name="fijo" options={{ presentation: 'modal', title: 'Movimiento fijo' }} />
           <Stack.Screen name="ahorro" options={{ presentation: 'modal', title: 'Ahorro' }} />
         </Stack>

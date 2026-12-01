@@ -1,4 +1,12 @@
-import { NAME_MAX_LENGTH, type RecurringItemInput, type RecurringKind, type SavingsFundInput } from '@/lib/finance';
+import { type ExpenseCategoryKey, isCategoryKey } from '@/lib/categories';
+import type { ISODate } from '@/lib/dates';
+import {
+  type DailyExpenseInput,
+  NAME_MAX_LENGTH,
+  type RecurringItemInput,
+  type RecurringKind,
+  type SavingsFundInput,
+} from '@/lib/finance';
 import { parseCOP } from '@/lib/money';
 
 type ValidationResult<TValue, TField extends string> =
@@ -31,6 +39,31 @@ export function validateRecurringItem(
 
   if (Object.keys(errors).length > 0 || amount === null) return { ok: false, errors };
   return { ok: true, value: { kind: form.kind, name: form.name.trim(), amount, dayOfMonth: day } };
+}
+
+export type DailyExpenseForm = {
+  category: ExpenseCategoryKey | null;
+  description: string;
+  amount: string;
+  spentOn: ISODate;
+};
+type DailyExpenseField = 'category' | 'description' | 'amount' | 'spentOn';
+
+export function validateDailyExpense(
+  form: DailyExpenseForm,
+  today: ISODate
+): ValidationResult<DailyExpenseInput, DailyExpenseField> {
+  const errors: Partial<Record<DailyExpenseField, string>> = {};
+  const amount = parseCOP(form.amount);
+  const description = form.description.trim();
+
+  if (form.category === null || !isCategoryKey(form.category)) errors.category = 'Elige una categoría.';
+  if (description.length > NAME_MAX_LENGTH) errors.description = `Máximo ${NAME_MAX_LENGTH} caracteres.`;
+  if (amount === null || amount <= 0) errors.amount = 'El monto debe ser mayor que cero.';
+  if (form.spentOn > today) errors.spentOn = 'La fecha no puede ser futura.';
+
+  if (Object.keys(errors).length > 0 || amount === null || form.category === null) return { ok: false, errors };
+  return { ok: true, value: { category: form.category, description, amount, spentOn: form.spentOn } };
 }
 
 export type SavingsFundForm = { name: string; target: string; contribution: string; saved: string };

@@ -52,6 +52,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="gastos"
+        options={{
+          title: 'Gastos',
+          tabBarIcon: ({ color }) => (
+            <TabIcon name={{ ios: 'cart.fill', android: 'shopping_cart', web: 'shopping_cart' }} color={color} />
+          ),
+          headerRight: () => <AddButton href="/gasto" label="Registrar gasto" />,
+        }}
+      />
+      <Tabs.Screen
         name="fijos"
         options={{
           title: 'Fijos',

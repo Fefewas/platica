@@ -3,49 +3,101 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Body, Button, Card, ErrorMessage, ProgressBar, Screen, SectionHeader, usePalette } from '@/components/ui';
+import { SwipeableCard } from '@/components/SwipeableCard';
 import { useFocusQuery } from '@/hooks/useFocusQuery';
-import { computeMonthlySummary, listRecurringItems, listSavingsFunds, targetProgress } from '@/lib/finance';
+import { formatMonth, monthOf } from '@/lib/dates';
+import {
+  computeDailyBudget,
+  computeMonthlySummary,
+  listDailyExpenses,
+  listRecurringItems,
+  listSavingsFunds,
+  targetProgress,
+} from '@/lib/finance';
 import { formatCOP } from '@/lib/money';
 
-const MONTH_NAMES = [
-  'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-  'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
-];
-
 async function loadOverview(db: SQLiteDatabase) {
-  const [items, funds] = await Promise.all([listRecurringItems(db), listSavingsFunds(db)]);
-  return { items, funds, summary: computeMonthlySummary(items, funds) };
+  const today = new Date();
+  const [items, funds, expenses] = await Promise.all([
+    listRecurringItems(db),
+    listSavingsFunds(db),
+    listDailyExpenses(db, monthOf(today)),
+  ]);
+  const summary = computeMonthlySummary(items, funds);
+  return { items, funds, summary, budget: computeDailyBudget(summary.available, expenses, today) };
 }
 
 export default function SummaryScreen() {
   const palette = usePalette();
   const { data, error } = useFocusQuery(loadOverview);
-  const today = new Date();
-  const monthLabel = `${MONTH_NAMES[today.getMonth()]} ${today.getFullYear()}`;
+  const monthLabel = formatMonth(monthOf(new Date()));
 
   if (error) return <Screen><ErrorMessage error={error} /></Screen>;
   if (!data) return <Screen>{null}</Screen>;
 
-  const { items, funds, summary } = data;
+  const { items, funds, summary, budget } = data;
   const isEmpty = items.length === 0 && funds.length === 0;
-  const availableColor = summary.available < 0 ? palette.expense : palette.income;
+  const remainingColor = budget.remainingThisMonth < 0 ? palette.expense : palette.income;
+  const leftTodayColor = budget.leftToday < 0 ? palette.expense : palette.income;
 
   return (
     <Screen>
-      <Card>
-        <Body muted>Disponible en {monthLabel}</Body>
-        <Text
-          accessibilityLabel={`Disponible ${formatCOP(summary.available)}`}
-          style={[styles.available, { color: availableColor }]}>
-          {formatCOP(summary.available)}
-        </Text>
-        <Body muted>Ingresos menos gastos fijos y aportes al ahorro.</Body>
-        {summary.available < 0 ? (
-          <Text style={{ color: palette.expense }}>
-            Tus compromisos superan tus ingresos. Revisa gastos o reduce aportes.
-          </Text>
-        ) : null}
-      </Card>
+      <SwipeableCard
+        pages={[
+          {
+            key: 'available',
+            label: 'Disponible del mes',
+            content: (
+              <>
+                <Body muted>Disponible en {monthLabel}</Body>
+                <Text
+                  accessibilityLabel={`Disponible ${formatCOP(budget.remainingThisMonth)}`}
+                  style={[styles.headline, { color: remainingColor }]}>
+                  {formatCOP(budget.remainingThisMonth)}
+                </Text>
+                <Body muted>
+                  Libre del mes {formatCOP(summary.available)} · gastado {formatCOP(budget.spentThisMonth)}
+                </Body>
+                {summary.available < 0 ? (
+                  <Text style={{ color: palette.expense }}>
+                    Tus compromisos superan tus ingresos. Revisa gastos o reduce aportes.
+                  </Text>
+                ) : budget.remainingThisMonth < 0 ? (
+                  <Text style={{ color: palette.expense }}>Este mes ya gastaste más de lo que tenías libre.</Text>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            key: 'daily',
+            label: 'Gasto diario ideal',
+            content: (
+              <>
+                <Body muted>Te queda para hoy</Body>
+                <Text
+                  accessibilityLabel={`Te queda para hoy ${formatCOP(budget.leftToday)}`}
+                  style={[styles.headline, { color: leftTodayColor }]}>
+                  {formatCOP(budget.leftToday)}
+                </Text>
+                <Body muted>
+                  Gasto diario ideal {formatCOP(budget.idealToday)} · gastado hoy {formatCOP(budget.spentToday)}
+                </Body>
+                <Body muted>
+                  Calculado con lo que queda libre entre {budget.daysLeft}{' '}
+                  {budget.daysLeft === 1 ? 'día' : 'días'} que faltan del mes.
+                </Body>
+                {budget.leftToday < 0 ? (
+                  <Text style={{ color: palette.expense }}>
+                    Hoy te pasaste {formatCOP(-budget.leftToday)}. Mañana el ideal se ajusta.
+                  </Text>
+                ) : null}
+              </>
+            ),
+          },
+        ]}
+      />
+
+      <Button label="Registrar gasto" onPress={() => router.push('/gasto')} />
 
       <Card>
         <BreakdownRow label="Ingresos fijos" value={summary.totalIncome} color={palette.income} />
@@ -95,7 +147,7 @@ function BreakdownRow({ label, value, color }: { label: string; value: number; c
 }
 
 const styles = StyleSheet.create({
-  available: { fontSize: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  headline: { fontSize: 36, fontWeight: '700', fontVariant: ['tabular-nums'] },
   breakdownRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 },
   breakdownValue: { fontSize: 16, fontWeight: '600', fontVariant: ['tabular-nums'] },
   fund: { gap: 6, paddingVertical: 4 },

@@ -100,6 +100,33 @@ export function Button({
   );
 }
 
+/** Botón de flecha ‹ › para avanzar o retroceder (días, meses). */
+export function ArrowButton({
+  direction,
+  label,
+  disabled,
+  onPress,
+}: {
+  direction: 'previous' | 'next';
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const palette = usePalette();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [styles.arrowButton, { opacity: disabled ? 0.3 : pressed ? 0.5 : 1 }]}>
+      <Text style={[styles.arrowSymbol, { color: palette.tint }]}>{direction === 'previous' ? '‹' : '›'}</Text>
+    </Pressable>
+  );
+}
+
 export function Field({
   label,
   error,
@@ -179,12 +206,14 @@ export function ProgressBar({ progress, color }: { progress: number; color: stri
 }
 
 export function ListRow({
+  leading,
   title,
   subtitle,
   amount,
   amountColor,
   onPress,
 }: {
+  leading?: ReactNode;
   title: string;
   subtitle?: string;
   amount: string;
@@ -201,6 +230,7 @@ export function ListRow({
         styles.row,
         { borderColor: palette.border, opacity: pressed ? 0.6 : 1 },
       ]}>
+      {leading}
       <View style={styles.rowText}>
         <Text style={[styles.body, { color: palette.text }]} numberOfLines={1}>
           {title}
@@ -242,6 +272,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonLabel: { fontSize: 16, fontWeight: '600' },
+  arrowButton: { width: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  arrowSymbol: { fontSize: 28, fontWeight: '600' },
   field: { gap: 6 },
   fieldLabel: { fontSize: 14, fontWeight: '600' },
   fieldNote: { fontSize: 13 },
